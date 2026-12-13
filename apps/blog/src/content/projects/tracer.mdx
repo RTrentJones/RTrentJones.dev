@@ -32,11 +32,12 @@ the data could move to one of those tools later.
 
 <Shot
   poster="/tracer-overview.png"
-  alt="Tracer's overview page: summary tiles, a Needs attention list of four failing Polyphony eval signals, and project cards for polyphony, blog, tracer and pg_kafka with per-signal sparklines, verdicts and freshness."
+  alt="Tracer's overview page: summary tiles, a Needs attention list of six failing Polyphony eval signals, and project cards for polyphony, blog, tracer and pg_kafka with per-signal sparklines, verdicts and freshness."
 >
-  The overview on October 30. Each card is a project and each line is a signal with its trend,
-  latest verdict and age. The four red signals are Polyphony experiment runs that report no scored
-  cases; the Polyphony write-up explains why.
+  The overview on December 13. Each card is a project and each line is a signal with its trend,
+  latest verdict and age. The six red signals are Polyphony's: two are scored runs on its held-out
+  books and four are experiment runs that report no scored cases. The Polyphony write-up explains
+  both.
 </Shot>
 
 ## How it reads the data
@@ -59,10 +60,10 @@ the data could move to one of those tools later.
 
 ## What reports to it
 
-As of late October:
+As of mid-December:
 
-- **The blog.** Every build, deploy and verify stage of a release, on beta and prod, posted by
-  Greenlight's `ship` from this site's deploy and promote workflows.
+- **The blog.** Every build, deploy and verify stage of a release, and any rollback, on beta and
+  prod, posted by Greenlight's `ship` from this site's deploy and promote workflows.
 - **pg_kafka.** Its published benchmark, read daily and posted when a new one appears, with each
   scenario's throughput and p99 latency as metrics.
 - **Polyphony.** Its model evals, posted from its evaluation workflow when one is run.
@@ -72,7 +73,7 @@ As of late October:
 
 <Shot
   poster="/tracer-project.png"
-  alt="Tracer's project page for pg_kafka: one benchmark signal at 12,299 msgs/s, and a pass-rate chart that sits at 100% for every run since September."
+  alt="Tracer's project page for pg_kafka: one benchmark signal at 43,999 msgs/s, and a pass-rate chart that sits at 100% for every run since September."
 >
   pg_kafka's project page. The pass rate sits at 100% on every run, which is the limitation
   described below.
@@ -82,8 +83,8 @@ As of late October:
 
 pg_kafka's pass rate is its best throughput divided by a real Kafka broker's on the same harness,
 capped at 1. Because pg_kafka's best scenario is already faster than that reference, the pass rate
-is always 100%, and a drop in throughput can't register as a regression. Over the last two runs the
-headline figure fell by about 40% and nothing flagged it. A better rule would compare the scenario
+is always 100%, and a drop in throughput can't register as a regression. Twice this autumn the
+headline figure fell by more than a third between two runs, and nothing flagged it either time. A better rule would compare the scenario
 metrics, which Tracer already stores, instead of a ratio that saturates.
 
 The other gaps are smaller. Some early Polyphony experiments used the environment field for

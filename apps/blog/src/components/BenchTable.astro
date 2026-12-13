@@ -44,7 +44,7 @@ const ms = (x: number) => (x < 0.01 ? '<0.01 ms' : `${x} ms`);
               </tr>
             ))}
             <tr class="baseline">
-              <td class="mono">raw INSERT (psql, single-row) — baseline</td>
+              <td class="mono">raw INSERT (node-pg, single-row, temp table) — baseline</td>
               <td class="num">{n(data.baselines.rawInsert.msgsPerSec)}</td>
               <td class="num">{ms(data.baselines.rawInsert.p50Ms)}</td>
               <td class="num">{ms(data.baselines.rawInsert.p99Ms)}</td>

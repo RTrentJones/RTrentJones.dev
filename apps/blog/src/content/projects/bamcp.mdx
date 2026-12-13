@@ -29,7 +29,8 @@ Claude.
 ## What it does
 
 The main tool is `visualize_region`, which renders the aligned reads at a locus as an interactive
-pileup. Mismatches, insertions, deletions, and soft clips are visible directly in the conversation,
+pileup. Mismatches, insertions and deletions are visible directly in the conversation, soft clips can be
+switched on,
 and the view can be panned and zoomed without leaving Claude.
 
 BAMCP also exposes tools for:
@@ -101,7 +102,7 @@ https://bamcp.rtrentjones.dev/mcp
 In claude.ai:
 
 1. Open **Customize → Connectors**, then **+ → Add custom connector**.
-2. Paste the URL and click **Add**.
+2. Paste the URL and confirm.
 3. Complete the OAuth sign-in.
 4. Enable BAMCP from **+ → Connectors** in a conversation.
 5. Give it a locus and one of the built-in demo datasets, `demo:HG002` (GIAB, GRCh38) or

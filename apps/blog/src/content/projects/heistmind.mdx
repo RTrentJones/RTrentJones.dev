@@ -83,16 +83,21 @@ days:
 Vercel deploys every push, and each deployment reports back to GitHub, which runs Greenlight's
 verify against that exact deployment. The checks have to confirm that `/__version` reports the
 commit Vercel built, so a check can't pass against an older deployment that happens to still be
-answering. They also confirm that the Discord endpoint rejects an unsigned request, and run the
-Playwright end-to-end suite in a browser.
+answering. They then run the Playwright end-to-end suite against that deployment in a browser. On
+preview and beta the suite can create throwaway accounts through Supabase's admin API and inject
+their sessions; it doesn't on production, because the user table is shared across environments.
 
-The signed-in journeys are the part a unit test skips. On preview and beta deployments, the suite
-creates throwaway accounts through Supabase's admin API, injects their sessions, and walks through
-the GM's journeys (rulesets, characters, crews, clocks, factions, the campaign log) and joining a game
-by code, then deletes the accounts. Player-side and tenant-isolation journeys are written as
-placeholders and not yet running. It doesn't do this on production, because the
-user table is shared across environments. Production only ever deploys commits whose CI has
-passed, which is enforced by branch protection on `main`.
+Most of the signed-in journeys don't run there yet. The GM's journeys (rulesets, characters, crews,
+clocks, factions, the campaign log) and joining a game by code need a per-environment schema that
+the deployed databases don't expose, so those specs skip themselves on a deployment and run in CI
+instead, against a local Supabase stack. What a deployment gets is the public pages, the sign-in
+flow and session handling. Player-side and tenant-isolation journeys are placeholders on `main` and
+implemented on the development branch that beta serves, under the same local-only condition.
+
+Production only deploys commits that have passed the type check, lint, unit tests and build, which
+branch protection on `main` requires; the end-to-end job is not one of the required checks. This
+site's own Greenlight spec adds one more check when HeistMind is verified from here, that the
+Discord endpoint rejects an unsigned request.
 
 ## The stack
 
@@ -102,8 +107,8 @@ passed, which is enforced by branch protection on `main`.
 - **Supabase** for Postgres (with row-level security) + auth.
 - **Discord** two ways: **OAuth** as the sign-in method, plus a first-party **bot** — an
   Ed25519-verified slash-command handler at `/api/discord` for actions taken without leaving chat.
-  Both are declared in Terraform, so the auth and app config are managed as code, not clicked in a
-  dashboard.
+  Supabase's Discord auth settings and the bot's public key are declared in Terraform; the Discord
+  applications themselves are created by hand in Discord's developer portal.
 - A shared `@heist-mind/ui` library (Radix primitives + Tailwind) — the app's own design system.
 
 ## Two lives
@@ -115,5 +120,5 @@ That rebuild is also where [Greenlight](/greenlight/) came from: Supabase had pa
 archived the original backend, and standing it up again by hand made me realize every project I had
 wanted the same deploy → verify → release loop. [The story is in a post](/blog/greenlight/).
 
-As of October 2026, production is behind a pre-launch holding page while I finish a security pass.
+As of December 2026, production is behind a pre-launch holding page while I finish a security pass.
 The full app runs on beta and preview, and the public launch follows once that's done.
