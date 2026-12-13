@@ -14,7 +14,7 @@ date: 2026-06-23
 > entry per tool it emits Terraform for pluggable providers (Cloudflare Workers, Vercel, Oracle
 > Cloud, a Docker host, Neon and Supabase) and runs a strict **deploy → verify → promote** loop. Six
 > verification modes, combinable per tool, decide whether a deploy is good, and promotion only
-> advances the exact commit that passed. Every project on this site ships through it, including the
+> advances the exact commit that passed. Every deployed tool on this site ships through it, including the
 > blog you're reading.
 
 Part of my work at Amazon, on Alexa, was developer tooling and the machinery that ships software:
@@ -35,18 +35,18 @@ A tool declares how it must be verified, and the harness runs one `verify(baseUr
 modes that fit, combinable as a list. Each mode answers a different question:
 
 - **`api`.** Does the deployed surface respond correctly? HTTP status and body checks. For this
-  blog that means every route returns 200, the RSS feed and sitemap parse, and no internal link is
-  broken.
+  blog that means a listed set of routes returns 200, an unknown path returns 404, the RSS feed and
+  sitemap parse, and no internal link is broken.
 - **`playwright`.** Do the real UI flows work in a browser, including signed-in ones?
-- **`test`.** Does the tool's own suite pass against what's about to ship? CI won't deploy a tool
-  whose tests are red.
-- **`mcp`.** Does an MCP server speak the protocol? It runs `initialize`, lists the tools, calls
-  one and checks the response, and checks that an unauthenticated call is rejected. The tool list
-  has to match exactly, so a dropped or renamed tool fails the deploy.
+- **`test`.** Does the tool's own suite pass against what's about to ship? A tool that declares it,
+  as Tracer does, fails verification when its tests are red.
+- **`mcp`.** Does an MCP server speak the protocol? It runs `initialize` and lists the tools, and the
+  list has to match exactly, so a dropped or renamed tool fails the deploy. A spec can also call a
+  tool and check the response, and check that an unauthenticated call is rejected.
 - **`eval`.** Are an MCP server's answers good? A model grades its responses against a rubric, so
   quality regressions show up alongside crashes.
 - **`agent-web`.** Can an agent complete a real task? A model drives a live browser through a
-  scenario and the result is scored.
+  scenario, which passes or fails on assertions about where it ended up.
 
 The number matters less than the fit. Verification means something specific to each kind of tool:
 an HTTP check for a static site, a protocol handshake for an MCP server, a graded answer for a tool
@@ -67,6 +67,12 @@ Promotion is an explicit, gated fast-forward, pinned to a single commit from sta
    verification don't ride along.
 4. Ship prod at that commit and verify it, rolling back on failure.
 
+Two limits apply. Tools that deploy from their own repositories (HeistMind, BAMCP and Polyphony)
+are verified in production at this step without the commit pin, since their version reports their
+own repository's commit. And the build takes its version stamp from the commit the workflow was
+started on, so a promotion started from `main` instead of `develop` stamps the wrong commit, fails
+the last check and rolls back after `main` has already moved. I found that one by doing it.
+
 Deploys skip cleanly when cloud credentials are missing, but promotion doesn't. A missing credential
 can skip an action, never a check, so a promote without what it needs to verify fails loudly.
 
@@ -81,16 +87,16 @@ the generated files.
 
 ## Liveness
 
-Some things go quiet when nobody uses them. A Supabase database pauses after a week without database
-activity, so a Cloudflare Worker on a cron is meant to query a real table often enough to keep it
+Some things go quiet when nobody uses them. A Supabase database pauses after a week with too little
+database activity, so a Cloudflare Worker on a cron queries a real table every four hours to keep it
 awake. An
 Oracle Cloud free-tier container can be reclaimed, so the same Worker probes it and, for tools that
 opt in, fires a `repository_dispatch` that re-applies the infrastructure, redeploys and re-verifies.
 Neon suspends itself between uses and wakes on the next connection, so it is deliberately left
 alone. A failed probe opens a GitHub issue.
 
-The keepalive has failed in instructive ways, once by reporting a database healthy while it paused,
-and the details are in [a post of their own](/blog/keepalive-green-database-paused/).
+The keepalive has failed in instructive ways, four times so far and most recently with every probe
+succeeding, and the details are in [a post of their own](/blog/keepalive-green-database-paused/).
 
 ## What it has caught
 

@@ -7,7 +7,7 @@ verifyMode: test
 evidenceUrl: https://tracer.rtrentjones.dev/runs?tool=pg_kafka
 order: 3
 featured: true
-tagline: The Kafka wire protocol, inside Postgres — 26 APIs, 925 tests, 4 real clients.
+tagline: The Kafka wire protocol, inside Postgres — 28 APIs, 1,403 tests, 4 real clients.
 date: 2026-06-26
 ---
 
@@ -18,8 +18,8 @@ import SessionCast from '../../components/SessionCast.astro';
 
 > A native PostgreSQL extension (Rust / `pgrx`) that embeds the **Kafka wire protocol** in the
 > database runtime. Point an unmodified Kafka client at Postgres on `:9092`, produce and consume —
-> and the messages are sitting in a SQL table. 26 Kafka APIs, consumer groups, idempotent +
-> transactional producers, shadow-forwarding to an external Kafka cluster, 925 tests.
+> and the messages are sitting in a SQL table. 28 Kafka APIs, consumer groups, idempotent +
+> transactional producers, shadow-forwarding to an external Kafka cluster, 1,403 tests.
 
 ## Why this exists
 
@@ -56,9 +56,9 @@ The history lives in [Tracer](/tracer/), which is still a prototype.
 
 ## Client compatibility
 
-The report runs **kafkajs, librdkafka, kafka-python, and Sarama** against 23 of the 26 implemented
-APIs. The three newest admin APIs (DeleteRecords, DescribeConfigs, IncrementalAlterConfigs) aren't in
-the grid yet.
+The report runs **kafkajs, librdkafka, kafka-python, and Sarama** against 23 of the 28 implemented
+APIs. The five outside the grid are three admin APIs (DeleteRecords, DescribeConfigs,
+IncrementalAlterConfigs) and the two SASL authentication APIs, all added after the grid was built.
 Where a client genuinely doesn't exercise an API, the cell is marked **N/A**: kafka-python 2.0.2,
 the version the grid pins, has no transaction support. The grid shows both the covered surface and where it stops.
 
@@ -71,29 +71,31 @@ transaction cells marked N/A for kafka-python, which doesn't expose them.
 
 The proof that the reportable version was worth building is a bug the grid caught that I never would
 have. My suite was nearly 900 tests deep and green, but its end-to-end tests had only ever reached
-the server through one client library, and the unit tests came from the same head as the server. The four-client grid ran Sarama, the Go one, and it couldn't even
+the server through one client library, and the unit tests came from the same head as the server. Within days of going up, the four-client grid ran Sarama, the Go one, and it couldn't even
 connect.
 
-I'd recently tightened version negotiation so pg_kafka strictly rejected any request whose version ran
+I'd just tightened version negotiation so pg_kafka strictly rejected any request whose version ran
 past what it advertised, which sounds correct. But Sarama is pinned to a broker version and doesn't
 down-negotiate like the others; it opens with a Metadata request at v10, take it or leave it. pg_kafka
 advertised v9, left it, and handed back the rejection as an old-format error frame a strict client
 can't parse — so Sarama read that 57-byte error as the v10 response it expected, walked off the end of
 the buffer, and panicked, taking the rest of its column down with it. The fix was one line's worth of
-intent — advertise the version I actually serve. It had been sitting there the whole time, invisible,
+intent — advertise the version I actually serve. My own suite had passed the change that broke it,
 because I'd only ever tested myself against myself.
 
 ## Performance, in context
 
 Co-located methodology: warm-up excluded, a fixed 1 KB payload, batched vs unbatched, reported as
 p50/p99 and msgs/sec — run next to two reference points under the _same_ single-client, synchronous
-harness: a raw-`INSERT` (the storage layer with no protocol) and a real Kafka broker. They're a
+harness: a raw `INSERT` into a plain temporary table (Postgres with no protocol, and none of
+pg_kafka's partitioning or indexes) and a real Kafka broker. They're a
 like-for-like baseline, not each system's tuned throughput — in a single-client loop batching
 dominates, so read the table for _shape_ (what the protocol layer costs, what batching buys), not as
-a leaderboard. Run unbatched against the same harness, the real broker is several times faster than
-pg_kafka, which is the cost of going through the protocol layer. Batching more than makes up for it,
-which is why the batched rows look flattering next to the unbatched baselines and shouldn't be read
-against them. Each refresh is also
+a leaderboard. Run unbatched, pg_kafka and the real broker land close to each other in the current
+run, and the raw `INSERT` is several times faster than both, which is roughly what a protocol round
+trip per message costs. Both baselines are unbatched (the real broker's batched figure isn't
+published), so the batched pg_kafka rows look flattering next to them and shouldn't be read against
+them. Each refresh is also
 posted to [Tracer](https://tracer.rtrentjones.dev/projects/pg_kafka), which keeps the per-scenario
 history. Its pass rate for pg_kafka is a ratio that is always at its cap, so it can't flag a
 throughput drop yet; the scenario charts are where a change would show.
@@ -109,8 +111,10 @@ ack.
 pg_kafka can **dual-write** to an external Kafka cluster while still storing locally — the migration /
 validation / hybrid path (produce to Postgres, forward to a real broker, per-topic and percentage-sampled,
 transaction-aware). The interesting part isn't that it forwards; it's that the forwarding is proven the
-same way everything else here is: each scenario produces to pg_kafka, drives the live outbox path, then
-**independently consumes the real broker** to confirm what actually landed — regenerated in CI, timestamped.
+same way everything else here is: each scenario produces to pg_kafka, drives the live outbox path, and
+five of the six then **independently consume the real broker** to confirm what actually landed. The
+sampled-forwarding scenario is judged on pg_kafka's own forwarded count instead, within a band around
+half. All of it is regenerated in CI and timestamped.
 It doubles as a regression guard: every scenario reruns on each evidence refresh, so a change that drops or
 misroutes forwarded records shows up as a failed row.
 
@@ -130,10 +134,11 @@ table are one store. Want the real thing instead of a recording of it? The repo 
 - **The protocol is the product.** Binary Kafka frames are parsed and answered from inside the
   Postgres runtime — produce/fetch with `RecordBatch v2`, a full consumer-group coordinator
   (find-coordinator → join → sync → heartbeat → rebalance), and EOS transactions with
-  read-committed isolation. The 925-test suite is what keeps all of that honest.
-- **The incomplete parts.** The implemented surface is 26 APIs, which the project's deviations
-  document counts as about half of the ~50 it considers standard, and
+  read-committed isolation. The 1,403-test suite is what keeps all of that honest.
+- **The incomplete parts.** The implemented surface is 28 APIs, which the project's deviations
+  document counts as 56% of the ~50 it considers standard, and
   [`PROTOCOL_DEVIATIONS.md`](https://github.com/RTrentJones/pg_kafka/blob/main/docs/PROTOCOL_DEVIATIONS.md)
   spells out exactly where it diverges from a real broker — no fetch sessions, random rather than
-  sticky partitioning for null-keyed records, no wire-level auth. A conformance claim is only worth
+  sticky partitioning for null-keyed records, no log compaction, and no authorization: SASL and TLS
+  listeners exist, but there are no ACLs, so an authenticated client may do anything. A conformance claim is only worth
   anything if it tells you where it stops.

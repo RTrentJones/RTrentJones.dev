@@ -7,7 +7,7 @@ verifyMode: api
 evidenceUrl: https://tracer.rtrentjones.dev/projects/polyphony
 order: 6
 tagline: Model-assisted fiction that has to stay faithful to the author's book.
-date: 2026-10-30
+date: 2026-12-13
 ---
 
 import SynopsisCut from '../../components/anim/SynopsisCut.astro';
@@ -76,17 +76,22 @@ Heights*, with every character and place renamed. There is also a synthetic book
 reproduce the Elara failure. A finished novel provides a true cast, each character's real dialogue,
 a plot and a timeline, so the pipeline's output can be scored against it. Renaming removes the
 easiest cue but doesn't stop a model from recognising famous prose. Because the prompts have been
-tuned against those books for many rounds, two further novels are held out and run only once per
-release.
+tuned against those books for many rounds, two further novels are held out. They are never tuned
+against, and they were run for the first time on November 28.
 
 The measures cover extraction against the true cast, retrieval quality, whether an outline keeps
 the book's cast, whether continuity checks catch errors planted in a chapter, and the quality of the
-prose. The prose is judged by a model from a different family than the one that wrote it. In CI, an
-outline of the synthetic book has to keep at least 90% of its principal cast.
+prose. The rule is that prose is judged by a model from a different family than the one that wrote
+it. The comparisons that have Claude writing break that rule, since the stronger judge is Claude
+Sonnet, and the records say so beside each result. In CI, an outline of the synthetic book has to
+keep at least 90% of its principal cast.
 
-Most of the recent work has gone into making those measurements trustworthy before relying on them
-for product decisions. In late October that meant a fixed $64 budget spent on a series of
-experiments:
+Most of the work since late October has gone into finding out how far those measurements can be
+trusted before relying on them for product decisions. It ran first on a fixed $64 budget, which
+closed at $60.43 on November 19, and since December on a monthly one. Every confirmatory plan was
+signed before its data existed and analysed once.
+
+### What the judges can and can't do
 
 - Claude Sonnet as a judge caught every visible kind of damage planted in test chapters, including
   a removed plot change that the free judge mostly missed. Its scores also varied little between
@@ -94,22 +99,48 @@ experiments:
 - A narrator test that the free judge had failed turned out to be the judge's limitation, not the
   test's. A redesigned version picks the right narrator with both judges: every time with Sonnet,
   and three times in four with the free judge.
+- Preference between two chapters is much weaker ground. Shown two sets of chapters written by the
+  same code, Sonnet changed its answer when the order of presentation changed on 14 of 17 pairs. A
+  second, stricter Claude judge agreed with it on 53% of 222 pairs. No human rating anchors any of
+  this yet.
+
+### What the product comparisons found
+
+- The main question in October was whether the newest release wrote better chapters than the one
+  before. Measured blind on whole chapters, it did not. Over 66 rated pairs Sonnet preferred the
+  newer release's chapter 31% of the time, with a 95% interval of 21% to 41% and no difference in
+  coherence or length.
+- Two follow-up experiments removed two of that release's prose changes one at a time and could
+  not attribute the loss to either, so both remain in the product.
 - An earlier comparison couldn't tell whether retrieving each character's voice samples writes
   better scenes than a simpler approach, which quotes each character's first few lines. With the
   stronger judge it remains a near tie, 0.56 with a 95% interval of 0.36 to 0.75 over 18 scenes. A
   paid multi-model ensemble came last in every comparison.
-- The main question, whether the newest release writes better chapters than the one before, is
-  being measured blind on whole chapters through November 10. Its judgments stay sealed until
-  generation ends, under a plan signed before any data was produced.
+- One fix did come out of this. With Claude writing, the default point-of-view setting produced
+  third-person prose for first-person books in about 86% of the measured windows, and in none
+  without it. That change shipped for the Claude writer on November 19.
+- The free default writer and Claude differ most where the task needs reasoning over the whole
+  book. On all five novels, held out or not, the continuity check found none of the planted
+  contradictions with the free writer and all of them with Claude. On the three development novels,
+  outlines scored 0.21 to 0.50 against 0.58 to 0.82, with no overlap. Extraction and retrieval did not separate the two.
+- Sonnet preferred Claude-written chapters to the free writer's on 33 of 33 pairs. The judge is from
+  the writer's family and the Claude chapters ran about a fifth longer, so that result says less
+  than its size suggests.
+- A single chapter's prose score moved by about 0.3 between two passes of the same code, which
+  is too much to gate a release on.
 
 ## Where it stands
 
 Polyphony works end to end for invited accounts, and it is still experimental. Ensemble writing is
-switched off on the free tier, accessibility work is partly done, and the evaluation above found
-that an outline can plan chapter beats that name no character, which generation then refuses. That
-defect is queued for a later release.
+switched off on the free tier and accessibility work is partly done. The evaluation found that an
+outline can plan chapter beats that name no character, which generation then refuses. Since
+November 19 new outlines get one repair pass for that; outlines saved before then still fail on
+those chapters. The free default writer is the weaker one by every measure above that separates
+them, and it is what an invited account gets unless it has been routed to Claude.
 
 The status link on this page goes to Polyphony's signals on [Tracer](/tracer/), which currently
-show red. Those runs come from the experiments described above, which collect judgments for
-separate analysis instead of scoring cases, and Polyphony's eval report marks any run with no scored
-cases as failed. For the chapter comparison, the judgments stay sealed until November 10 by design.
+show red, for two different reasons. The two holdout signals are scored runs with real failures,
+among them the free writer's continuity result above. The others are experiment runs that collect
+judgments for separate analysis instead of scoring cases, and Polyphony's eval report marks any run
+with no scored cases as failed. A further round of experiments began on December 13 and is still
+running.

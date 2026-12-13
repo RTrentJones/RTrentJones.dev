@@ -20,15 +20,15 @@ with nobody on call, that kind of gap can stay hidden for months.
 
 ## What the probe was asking
 
-Supabase pauses a free-tier project after a week without database activity. Greenlight's keepalive
-is a small Cloudflare Worker on a cron, once every three days, that probes each target and opens a
+Supabase pauses a free-tier project after a week with too little database activity. Greenlight's keepalive
+is a small Cloudflare Worker on a cron, at the time once every three days, that probes each target and opens a
 GitHub issue when one fails. Through Greenlight 0.8, the probe for a Supabase target requested the
 root of the project's REST API, `/rest/v1/`.
 
 That endpoint is served by PostgREST, which can answer it from its in-memory schema cache without
 sending anything to Postgres. The request succeeded, the Worker recorded a healthy target, and the
-database saw nothing. Supabase measures idleness at the database, so the week-long timer never
-reset.
+database saw nothing. Supabase measures activity at the database, so the project looked idle
+for the whole week.
 
 <ProbePath />
 
@@ -57,20 +57,29 @@ Before closing the issue I checked three things directly:
   the fix was the code actually running;
 - the Worker's deployed configuration named the table.
 
-I closed the issue that day for one more reason. The alerting sends nothing new while any keepalive
-issue is open, so as long as HeistMind's stayed open, a failure on BAMCP or Polyphony couldn't have
-alerted either.
+I closed the issue that day for one more reason. In that release the alerting sent nothing new while
+any keepalive issue was open, so as long as HeistMind's stayed open, a failure on BAMCP or Polyphony
+couldn't have alerted either. Greenlight 0.10.0 later changed this to one issue per target.
 
-## October
+## August 31, and October
 
-The fix held for about seven weeks. On October 10 I upgraded to Greenlight 0.10.0, and from the
+The fix held for seven days. On August 31 the database paused again, a week to the day after I had
+resumed it, although two sweeps in that week had each reported a clean 200. The sweep that found it
+[opened an issue](https://github.com/RTrentJones/RTrentJones.dev/issues/61), and I left that issue
+open for six weeks, which under the rule above meant no other target could have raised an alert in
+that time.
+
+The explanation was one layer further out. A Worker's `fetch()` sends GET requests through Cloudflare's
+cache, and nothing in the probe opted out, so a 200 could be served from the edge without the
+request reaching Supabase at all. Greenlight 0.10.0 was written to close that gap by marking the
+probe uncacheable. I upgraded to it on October 10, and from the
 next sweep onwards the Worker threw before the probe left: it passed both `cache: 'no-store'` and
 `cf: { cacheTtl: 0 }`, a pair the Workers runtime rejects. The sweep reported the error and [opened
 an issue](https://github.com/RTrentJones/RTrentJones.dev/issues/86) on October 13, which is the
 alerting doing its job, but no probe has reached Postgres since.
 
-Separately, HeistMind closed its `profiles` table to anonymous reads, because it exposed display
-names and Discord IDs, and added a one-row `keepalive_probe` table for this purpose. So the probe
+Separately, HeistMind closed its `profiles` table to anonymous reads, because every profile had
+been readable without signing in, and added a one-row `keepalive_probe` table for this purpose. So the probe
 target has to move as well.
 
 The Worker fix is [merged in Greenlight](https://github.com/RTrentJones/greenlight/pull/28) and
@@ -80,15 +89,19 @@ HeistMind's database is up, but the keepalive is not the reason, and I won't cal
 sweep reaches the new table and I've checked the deployed Worker the way I did in August.
 
 <Timeline
-  caption="The keepalive for HeistMind's database, July to October 2026."
+  caption="The keepalive for HeistMind's database, July to November 2026."
   entries={[
     { date: 'Jul 31', text: 'Probe table added to the config; inert on the deployed 0.8 Worker' },
     { date: 'Aug 16', text: 'Database pauses; the next sweep sees a 530 and opens an issue', tone: 'fail', href: 'https://github.com/RTrentJones/RTrentJones.dev/issues/55' },
-    { date: 'Aug 24', text: 'Greenlight 0.9.0 deployed; probe reaches Postgres; Worker verified by hash', tone: 'fix' },
-    { date: 'Oct 10', text: 'Upgrade to Greenlight 0.10.0' },
+    { date: 'Aug 24', text: 'Greenlight 0.9.0 deployed; probe queries a table; Worker verified by hash', tone: 'fix' },
+    { date: 'Aug 31', text: 'Database pauses again; a cached 200 had been standing in for the probe', tone: 'fail', href: 'https://github.com/RTrentJones/RTrentJones.dev/issues/61' },
+    { date: 'Oct 10', text: 'Upgrade to Greenlight 0.10.0, which makes the probe uncacheable' },
     { date: 'Oct 13', text: 'Every sweep now throws before the probe is sent; issue opened', tone: 'fail', href: 'https://github.com/RTrentJones/RTrentJones.dev/issues/86' },
     { date: 'Oct 17', text: 'Worker fix merged upstream; probe-table change opened', tone: 'fix', href: 'https://github.com/RTrentJones/greenlight/pull/28' },
     { date: 'Oct 30', text: 'Database up; keepalive still failing until the release ships' },
+    { date: 'Nov 15', text: 'Database found paused and resumed; Greenlight 0.10.1 adopted; probe moved to the new table', tone: 'fix', href: 'https://github.com/RTrentJones/RTrentJones.dev/issues/86' },
+    { date: 'Nov 22', text: 'Database pauses an hour after a successful probe', tone: 'fail' },
+    { date: 'Nov 24', text: 'Probe moved from every three days to every four hours', tone: 'fix', href: 'https://github.com/RTrentJones/RTrentJones.dev/pull/123' },
   ]}
 />
 
@@ -118,7 +131,7 @@ running. Liveness is split from readiness: `/health/live` answers from the proce
 the database, and it is what the container healthcheck and the keepalive probe use. `/health` still
 checks Postgres, but only when someone asks, mainly Greenlight's verify step at deploy time.
 
-The keepalive probe for Polyphony had also pointed at `/health`. Its cron runs only every three days,
+The keepalive probe for Polyphony had also pointed at `/health`. Its cron ran only every three days,
 so it was never what kept the compute awake, but it was probing the wrong layer. That probe exists to
 notice a reclaimed or dead container, which it answers by re-applying the infrastructure and
 redeploying. Going through the database told it nothing it needed, and woke a database that should
@@ -137,5 +150,29 @@ whose whole job is to keep something else alive.
 In Greenlight, a Supabase target now has to name a table and only a 2xx counts as healthy. On this
 site I keep the probes for container targets shallow. None of that would have caught the October
 failure, which was
-an exception thrown before the probe left the Worker. The alert did catch it. The remaining gap is
-the time between an alert and a release, and that one is mine.
+an exception thrown before the probe left the Worker. The alert did catch it. The remaining gap, as
+I saw it then, was the time between an alert and a release. The update below records what that
+missed.
+
+## Update, December 13
+
+The October ending above was not the end, and an earlier version of this post also left out the
+August 31 pause, which is now in the account and the timeline.
+
+Greenlight 0.10.1 shipped on November 15 with the Worker fix. I adopted it that day, moved the probe
+to `keepalive_probe`, and found the database already paused; it had gone down some time after
+October 30 with the alert for it already open. I resumed it, and the next sweep's request showed up
+in Supabase's API log as a 200 against the new table.
+
+The probe then reached Postgres on November 16, 19 and 22. Supabase sent its pause warning on the
+21st and paused the project on the 22nd, about an hour after the last successful probe. Its
+documentation describes the rule as too little activity over a week and suggests a few requests a
+day, so a query every three days had never been enough, even with every earlier defect fixed. The
+figure near the top shows where a probe lands, and one probe landing is necessary but was never
+sufficient.
+
+The probe now runs every four hours. The database's request log shows it arriving on that schedule,
+and no keepalive issue is open. That is four pauses and four different causes: a probe that stopped
+at PostgREST, a response served from Cloudflare's cache, an exception before the request was sent,
+and a cadence that was too slow. Only the third raised an alert before the database went down. The last one happened with every check green, which is the failure this post was written
+about, one layer further down than I had looked.

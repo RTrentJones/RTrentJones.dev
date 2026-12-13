@@ -1,7 +1,7 @@
 ---
 title: Does a model need to see the reads? Five rounds of finding out
 date: 2026-10-30
-description: I built BAMCP's pileup viewer on the assumption that a model would judge variants better if it could see the reads. Five rounds of pre-registered evaluation said otherwise, and the improvement that held up came from fixing BAMCP's text.
+description: I built BAMCP's pileup viewer on the assumption that a model would judge variants better if it could see the reads. Five rounds of evaluation, four of them pre-registered, said otherwise, and the improvement that held up came from fixing BAMCP's text.
 ---
 
 import PileupColours from '../../components/anim/PileupColours.astro';
@@ -24,7 +24,8 @@ somewhere I wasn't looking.
 Each round showed a set of sites to three Claude models of different sizes and asked the same two
 questions: is there a variant here, and is it real or an artifact. A site could be shown as the raw
 reads in text form, as BAMCP's structured evidence, as the rendered pileup, or as a combination. The
-score was joint accuracy, both answers right.
+score was joint accuracy, both answers right, averaged in the last two rounds over the real and
+artifact halves so that neither could dominate.
 
 The evaluation plan for each confirmatory round was committed to the repository before any model
 saw a site: the items, the conditions, the hypotheses and the tests. Every run was a fresh agent
@@ -60,14 +61,14 @@ nothing measurable.
 
 <HBars
   title="Round 3: accuracy on 36 real sites"
-  subtitle="Joint accuracy, three models pooled. Each site was shown in one of four forms."
+  subtitle="Joint accuracy, three models pooled. Each site was shown in each of four forms."
   rows={[
     { label: 'Reads as text', value: 0.991 },
     { label: 'Text + picture', value: 0.981 },
     { label: "BAMCP's summary", value: 0.926 },
     { label: 'Picture only', value: 0.87 },
   ]}
-  caption="On the fresh synthetic sites the order was similar: text 98.1%, picture 88.9%, BAMCP's structured summary 82.4%."
+  caption="On the fresh synthetic sites text again led and the other two swapped places: text 98.1%, picture 88.9%, BAMCP's structured summary 82.4%."
 />
 
 The picture on its own was usable but weaker, at 87–89%, and it was overconfident when it was wrong.
@@ -82,14 +83,15 @@ variant callers, such as low-fraction variants, caller false positives and varia
 genes. In pilots, those sites weren't hard at all. Models were right 94% of the time from raw
 `samtools mpileup` output and 96% with a careful text summary.
 
-Only one kind of site was hard: insertions and deletions inside long runs of a single repeated base,
+Only one kind of site was hard: insertions and deletions inside long repeats, a single base or a short motif repeated many times,
 where the sequencer's own slippage produces reads that look like a real variant. Round 4's main run
 used 60 fresh sites of that kind, half real variants and half slippage. Neither BAMCP's text tools
 nor the picture improved accuracy over raw `mpileup`, and both made the smallest model miss more
 real variants.
 
 There was one thing the picture did that text didn't. When they could see the reads, the larger
-models called the genotype correctly, one copy or two, two to three times as often. That was a secondary
+models called the genotype correctly, one copy or two, two to three times as often (27 of 90 runs
+against 13 across all three models). That was a secondary
 measure, and the first sign in four rounds that the picture added something.
 
 ## What BAMCP's text was getting wrong

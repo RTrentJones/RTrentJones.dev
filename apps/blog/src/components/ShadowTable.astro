@@ -94,8 +94,9 @@ const label = (key: string) => LABELS[key] ?? key;
         <span class="cell na" aria-hidden="true">–</span> n/a (not exercised this run)
       </p>
       <p class="note">
-        Each scenario produces to pg_kafka, drives its live forwarding path, then independently consumes
-        the real broker to confirm delivery. The parity block is the headline 100% dual-write topic, where
+        Each scenario produces to pg_kafka and drives its live forwarding path. Five of the six then
+        independently consume the real broker to confirm delivery; the sampled scenario passes on
+        pg_kafka's own forwarded count landing in a band around half. The parity block is the headline 100% dual-write topic, where
         synchronous forwarding is effectively exactly-once in normal operation (forwarded → broker equals
         produced). Async and commit-time forwarding are <em>at-least-once</em>: the durable outbox
         re-forwards a row whose ack was lost, so the broker can see duplicates in those failure windows while

@@ -66,7 +66,7 @@ The blog runs on **Cloudflare Workers Static Assets** (`apps/blog/wrangler.jsonc
 
 `package.json` depends on the **published** `@rtrentjones/greenlight`; Terraform pins the matching module tag (`?ref=v<version>`, lockstep — the exact version lives in `package.json`, never here, so these docs can't drift). Update the mechanics with `pnpm update @rtrentjones/greenlight && pnpm greenlight bump` (re-pins the `?ref=` + dep range in one command) — never by merging framework source into this repo.
 
-This repo runs **v0.8**: CI ships via `greenlight ship` (build → deploy → SHA-gated verify → rollback), promotion is pinned to the verified commit (`verify --expect-sha` / `promote --commit`), and artifact identity is asserted against each tool's `/__version`. The bump record + remaining optional follow-ups are in `docs/greenlight-0.8-activation.md`.
+The ship loop arrived with **v0.8** and still applies: CI ships via `greenlight ship` (build → deploy → SHA-gated verify → rollback), promotion is pinned to the verified commit (`verify --expect-sha` / `promote --commit`), and artifact identity is asserted against each tool's `/__version`. The bump record + remaining optional follow-ups are in `docs/greenlight-0.8-activation.md`.
 
 ## Greenlight loop (deploy → verify → promote)
 

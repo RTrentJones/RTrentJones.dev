@@ -11,7 +11,7 @@
 //  - `/__version` serves the deployed commit (VERCEL_GIT_COMMIT_SHA, let through the holding-page
 //    gate), and requireIdentity makes a missing sha fail under --expect-sha instead of reading as
 //    "unverified". Local previews have no commit, so the check is skipped there.
-// The Supabase database's liveness is the keepalive Worker's job (it queries `profiles` daily).
+// The Supabase database's liveness is the keepalive Worker's job (it queries `keepalive_probe` every four hours).
 import type { VerifyConfigContext } from '@rtrentjones/greenlight';
 
 export default ({ env }: VerifyConfigContext) => ({

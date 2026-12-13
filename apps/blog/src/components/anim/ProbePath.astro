@@ -1,10 +1,11 @@
 ---
 // Animated diagram for the keepalive post: what a Supabase keepalive probe reached before and after
 // Greenlight 0.9. Before, the probe asked PostgREST for /rest/v1/, which PostgREST answers from its
-// schema cache, so Postgres never saw a query and its 7-day idle timer kept running. After, the
-// probe selects one row from a table, which has to reach Postgres and resets the timer.
+// schema cache, so Postgres never saw a query and recorded no activity. After, the
+// probe selects one row from a table, which has to reach Postgres. (One query is activity, but not
+// enough of it: Supabase wants a few requests a day, which the post's December update covers.)
 // Pure SVG + CSS (no client JS). With reduced motion the packets are hidden and each row shows its
-// end state: an empty timer marked "paused" before, a full one after.
+// end state: an empty activity bar marked "paused" before, a full one after.
 ---
 
 <figure class="probe">
@@ -17,8 +18,8 @@
     <desc id="probe-desc">
       Two rows, each showing the keepalive Worker, PostgREST and Postgres. In the first row the
       probe requests /rest/v1/, PostgREST answers from its schema cache, Postgres sees no query and
-      its seven-day idle timer runs out. In the second row the probe selects one row from a table,
-      the request reaches Postgres, and the idle timer resets.
+      records no activity, so the project is paused. In the second row the probe selects one row from a table,
+      and the request reaches Postgres as database activity.
     </desc>
 
     <!-- Row 1: before -->
@@ -40,7 +41,7 @@
 
       <rect class="timer-track" x="320" y="84" width="100" height="8" rx="4" />
       <rect class="timer drain" x="320" y="84" width="100" height="8" rx="4" />
-      <text class="note" x="370" y="108">7-day idle timer</text>
+      <text class="note" x="370" y="108">no activity</text>
       <text class="paused" x="370" y="124">paused</text>
 
     </g>
@@ -62,13 +63,13 @@
 
       <rect class="timer-track" x="320" y="84" width="100" height="8" rx="4" />
       <rect class="timer reset" x="320" y="84" width="100" height="8" rx="4" />
-      <text class="note" x="370" y="108">timer resets</text>
+      <text class="note" x="370" y="108">query recorded</text>
 
     </g>
   </svg>
   <figcaption>
     An illustration of one probe per cycle. The first request succeeds without Postgres ever seeing
-    it, so the idle timer runs out. The second can only be answered by running a query.
+    it, so the database looks idle. The second can only be answered by running a query.
   </figcaption>
 </figure>
 
